@@ -1,0 +1,36 @@
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE TABLE IF NOT EXISTS users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(), email TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL, manager_name VARCHAR(40) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS clubs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(), owner_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name VARCHAR(32) NOT NULL, division SMALLINT NOT NULL DEFAULT 4 CHECK (division BETWEEN 1 AND 4),
+  budget BIGINT NOT NULL DEFAULT 1250000, reputation SMALLINT NOT NULL DEFAULT 8,
+  formation VARCHAR(8) NOT NULL DEFAULT '4-2-3-1', tactic VARCHAR(24) NOT NULL DEFAULT 'counter',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE(owner_id)
+);
+CREATE TABLE IF NOT EXISTS players (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(), club_id UUID NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,
+  full_name VARCHAR(60) NOT NULL, position VARCHAR(3) NOT NULL, overall SMALLINT NOT NULL CHECK (overall BETWEEN 1 AND 99),
+  age SMALLINT NOT NULL DEFAULT 20, morale SMALLINT NOT NULL DEFAULT 75, fitness SMALLINT NOT NULL DEFAULT 100,
+  market_value BIGINT NOT NULL DEFAULT 50000, is_starter BOOLEAN NOT NULL DEFAULT false
+);
+CREATE TABLE IF NOT EXISTS leagues (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(), owner_club_id UUID NOT NULL REFERENCES clubs(id),
+  name VARCHAR(48) NOT NULL, is_private BOOLEAN NOT NULL DEFAULT false, invite_code VARCHAR(8) UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS league_members (
+  league_id UUID NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
+  club_id UUID NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,
+  joined_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY(league_id,club_id)
+);
+CREATE TABLE IF NOT EXISTS fixtures (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(), league_id UUID REFERENCES leagues(id) ON DELETE CASCADE,
+  home_club_id UUID NOT NULL REFERENCES clubs(id), away_club_id UUID NOT NULL REFERENCES clubs(id),
+  kickoff_at TIMESTAMPTZ NOT NULL, status VARCHAR(12) NOT NULL DEFAULT 'scheduled',
+  home_goals SMALLINT, away_goals SMALLINT, match_state JSONB NOT NULL DEFAULT '{}'::jsonb
+);
+CREATE INDEX IF NOT EXISTS fixtures_kickoff_idx ON fixtures(kickoff_at);
